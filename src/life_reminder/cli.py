@@ -775,6 +775,12 @@ def process_reply_updates(
             continue
         callback_id = str(callback.get("id") or "")
         data = str(callback.get("data") or "")
+        if is_noop_callback(data):
+            if callback_id:
+                answer_callback_query_safely(client, callback_id, "이미 처리되었습니다.")
+            print("ignored noop callback")
+            handled += 1
+            continue
         confirmation = parse_confirmation_callback(data)
         if confirmation is not None:
             confirmation_id, answer = confirmation
@@ -787,6 +793,11 @@ def process_reply_updates(
                 continue
             if callback_id:
                 answer_callback_query_safely(client, callback_id, "완료 처리했습니다." if answer == "yes" else "다음에 다시 물어볼게요.")
+            edit_callback_message_reply_markup_safely(
+                client,
+                callback,
+                confirmation_status_reply_markup(answer),
+            )
             print(f"answered {confirmation_id}: {answer}")
             handled += 1
             continue
@@ -811,6 +822,11 @@ def process_reply_updates(
                     callback_id,
                     "나중에 기록했습니다." if response == "later" else "처리되었습니다.",
                 )
+            edit_callback_message_reply_markup_safely(
+                client,
+                callback,
+                interaction_status_reply_markup(response),
+            )
             print(f"interacted {interaction_id}: {response}")
             handled += 1
     return handled
@@ -821,6 +837,51 @@ def answer_callback_query_safely(client: TelegramClient, callback_query_id: str,
         client.answer_callback_query(callback_query_id, text)
     except Exception as exc:
         print(f"[WARN] Telegram answerCallbackQuery failed: {exc}")
+
+
+def edit_callback_message_reply_markup_safely(
+    client: TelegramClient,
+    callback: dict[str, object],
+    reply_markup: dict[str, object],
+) -> None:
+    target = callback_message_target(callback)
+    if target is None:
+        return
+    message_id, chat_id = target
+    try:
+        client.edit_message_reply_markup(message_id, reply_markup, chat_id=chat_id)
+    except Exception as exc:
+        print(f"[WARN] Telegram editMessageReplyMarkup failed: {exc}")
+
+
+def callback_message_target(callback: dict[str, object]) -> tuple[int, object | None] | None:
+    message = callback.get("message")
+    if not isinstance(message, dict):
+        return None
+    message_id = message.get("message_id")
+    if not isinstance(message_id, int):
+        return None
+    chat = message.get("chat")
+    chat_id = chat.get("id") if isinstance(chat, dict) else None
+    return message_id, chat_id
+
+
+def confirmation_status_reply_markup(answer: str) -> dict[str, object]:
+    if answer == "yes":
+        return status_reply_markup("✅ 예약 완료", "noop:confirmation:yes")
+    return status_reply_markup("⏳ 아직 예약 안 함", "noop:confirmation:no")
+
+
+def interaction_status_reply_markup(response: str) -> dict[str, object]:
+    if response == "later":
+        return status_reply_markup("⏳ 나중에", "noop:interaction:later")
+    if response == "checked":
+        return status_reply_markup("✅ 확인됨", "noop:interaction:checked")
+    return status_reply_markup("✅ 처리됨", "noop:interaction:done")
+
+
+def status_reply_markup(text: str, callback_data: str) -> dict[str, object]:
+    return {"inline_keyboard": [[{"text": text, "callback_data": callback_data}]]}
 
 
 def parse_confirmation_callback(data: str) -> tuple[str, str] | None:
@@ -835,6 +896,10 @@ def parse_interaction_callback(data: str) -> tuple[str, str] | None:
     if len(parts) != 3 or parts[0] != "interact" or parts[2] not in {"done", "later", "checked"}:
         return None
     return parts[1], parts[2]
+
+
+def is_noop_callback(data: str) -> bool:
+    return data.startswith("noop:")
 
 
 def pending_cmd(settings: Settings, json_output: bool) -> int:

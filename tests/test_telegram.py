@@ -81,6 +81,28 @@ def test_answer_callback_query_posts_callback_response(monkeypatch) -> None:
     ]
 
 
+def test_edit_message_reply_markup_posts_json_reply_markup(monkeypatch) -> None:
+    calls = []
+    client = TelegramClient("token", "-100")
+
+    def fake_api(method_name, params, method="GET"):
+        calls.append((method_name, params, method))
+        return {"ok": True, "result": {}}
+
+    monkeypatch.setattr(client, "_api", fake_api)
+    client.edit_message_reply_markup(
+        123,
+        {"inline_keyboard": [[{"text": "✅ 처리됨", "callback_data": "noop:interaction:done"}]]},
+        chat_id=-200,
+    )
+
+    assert calls[0][0] == "editMessageReplyMarkup"
+    assert calls[0][1]["chat_id"] == -200
+    assert calls[0][1]["message_id"] == 123
+    assert json.loads(calls[0][1]["reply_markup"])["inline_keyboard"][0][0]["text"] == "✅ 처리됨"
+    assert calls[0][2] == "POST"
+
+
 def test_get_updates_supports_long_polling_and_allowed_updates(monkeypatch) -> None:
     calls = []
     client = TelegramClient("token", "-100")

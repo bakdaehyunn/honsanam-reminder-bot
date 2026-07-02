@@ -108,7 +108,7 @@ honsanam-reminder poll-replies
 honsanam-reminder poll-replies --watch
 ```
 
-Use one-shot mode when checking whether Telegram button answers have been applied. Use `--watch` for the launchd reply watcher; it uses Telegram long polling and keeps running so inline button loading clears quickly. This reads Telegram `getUpdates`, updates confirmation or interaction state, and answers callback queries.
+Use one-shot mode when checking whether Telegram button answers have been applied. Use `--watch` for the launchd reply watcher; it uses Telegram long polling and keeps running so inline button loading clears quickly. This reads Telegram `getUpdates`, updates confirmation or interaction state, answers callback queries, and updates the original message's button row to the selected status. If message editing fails, treat it as a visual feedback failure, not a state failure.
 
 ### `pending`
 

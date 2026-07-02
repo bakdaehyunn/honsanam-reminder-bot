@@ -57,6 +57,20 @@ class TelegramClient:
             params["text"] = text
         self._api("answerCallbackQuery", params, method="POST")
 
+    def edit_message_reply_markup(
+        self,
+        message_id: int,
+        reply_markup: dict[str, object] | None,
+        chat_id: str | int | None = None,
+    ) -> None:
+        params: dict[str, object] = {
+            "chat_id": self.chat_id if chat_id is None else chat_id,
+            "message_id": message_id,
+        }
+        if reply_markup is not None:
+            params["reply_markup"] = json.dumps(reply_markup, ensure_ascii=False)
+        self._api("editMessageReplyMarkup", params, method="POST")
+
     def _api(
         self,
         method_name: str,

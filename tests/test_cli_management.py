@@ -554,6 +554,275 @@ def test_poll_replies_records_interaction_later_and_checked_callbacks(tmp_path, 
     assert ("cb-302", "처리되었습니다.") in answered_callbacks
 
 
+def test_poll_replies_updates_confirmation_message_status_buttons(tmp_path, monkeypatch) -> None:
+    settings = make_settings(tmp_path)
+    store = ConfirmationStore(settings.state_dir / "confirmations.json")
+    for confirmation_id in ("haircut-booking-2026-06-07", "haircut-booking-2026-07-05"):
+        store.upsert_pending(
+            confirmation_id=confirmation_id,
+            reminder_id=confirmation_id,
+            title="미용실 예약",
+            message="message",
+            prompt="미용실 예약했나요?",
+            scheduled_at=kst_datetime("2026-06-01", "08:45"),
+            prompted_at=kst_datetime("2026-06-01", "08:45"),
+            followup_days=7,
+        )
+    edits = []
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def get_updates(self, offset=None, timeout=None, allowed_updates=None) -> dict[str, object]:
+            return {
+                "ok": True,
+                "result": [
+                    {
+                        "update_id": 310,
+                        "callback_query": {
+                            "id": "cb-310",
+                            "data": "confirm:haircut-booking-2026-06-07:yes",
+                            "message": {"message_id": 7001, "chat": {"id": -200}},
+                        },
+                    },
+                    {
+                        "update_id": 311,
+                        "callback_query": {
+                            "id": "cb-311",
+                            "data": "confirm:haircut-booking-2026-07-05:no",
+                            "message": {"message_id": 7002, "chat": {"id": -200}},
+                        },
+                    },
+                ],
+            }
+
+        def answer_callback_query(self, callback_query_id: str, text: str = "") -> None:
+            pass
+
+        def edit_message_reply_markup(self, message_id: int, reply_markup, chat_id=None) -> None:
+            edits.append((message_id, reply_markup, chat_id))
+
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.poll_replies_cmd(settings) == 0
+
+    assert store.get("haircut-booking-2026-06-07")["status"] == "completed"
+    assert store.get("haircut-booking-2026-07-05")["status"] == "pending"
+    assert edits[0][0] == 7001
+    assert edits[0][1]["inline_keyboard"][0][0]["text"] == "✅ 예약 완료"
+    assert edits[0][1]["inline_keyboard"][0][0]["callback_data"] == "noop:confirmation:yes"
+    assert edits[0][2] == -200
+    assert edits[1][0] == 7002
+    assert edits[1][1]["inline_keyboard"][0][0]["text"] == "⏳ 아직 예약 안 함"
+    assert edits[1][1]["inline_keyboard"][0][0]["callback_data"] == "noop:confirmation:no"
+
+
+def test_poll_replies_updates_interaction_message_status_buttons(tmp_path, monkeypatch) -> None:
+    settings = make_settings(tmp_path)
+    store = InteractionStore(settings.state_dir / "interactions.json")
+    for interaction_id, title, action in (
+        ("trash-20260616-2000", "분리수거", "내놨음"),
+        ("cleaning-20260620-1400", "주말 청소", "청소했음"),
+        ("mac-status-20260620-1000", "맥북 상태점검", "확인했음"),
+    ):
+        store.upsert_sent(
+            interaction_id=interaction_id,
+            reminder_id=interaction_id,
+            title=title,
+            action=action,
+            scheduled_at=kst_datetime("2026-06-20", "10:00"),
+        )
+    edits = []
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def get_updates(self, offset=None, timeout=None, allowed_updates=None) -> dict[str, object]:
+            return {
+                "ok": True,
+                "result": [
+                    {
+                        "update_id": 320,
+                        "callback_query": {
+                            "id": "cb-320",
+                            "data": "interact:trash-20260616-2000:done",
+                            "message": {"message_id": 8001, "chat": {"id": -200}},
+                        },
+                    },
+                    {
+                        "update_id": 321,
+                        "callback_query": {
+                            "id": "cb-321",
+                            "data": "interact:cleaning-20260620-1400:later",
+                            "message": {"message_id": 8002, "chat": {"id": -200}},
+                        },
+                    },
+                    {
+                        "update_id": 322,
+                        "callback_query": {
+                            "id": "cb-322",
+                            "data": "interact:mac-status-20260620-1000:checked",
+                            "message": {"message_id": 8003, "chat": {"id": -200}},
+                        },
+                    },
+                ],
+            }
+
+        def answer_callback_query(self, callback_query_id: str, text: str = "") -> None:
+            pass
+
+        def edit_message_reply_markup(self, message_id: int, reply_markup, chat_id=None) -> None:
+            edits.append((message_id, reply_markup, chat_id))
+
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.poll_replies_cmd(settings) == 0
+
+    items = {item["interaction_id"]: item for item in store.list_items()}
+    assert items["trash-20260616-2000"]["selected_response"] == "done"
+    assert items["cleaning-20260620-1400"]["selected_response"] == "later"
+    assert items["mac-status-20260620-1000"]["selected_response"] == "checked"
+    assert edits[0][1]["inline_keyboard"][0][0]["text"] == "✅ 처리됨"
+    assert edits[0][1]["inline_keyboard"][0][0]["callback_data"] == "noop:interaction:done"
+    assert edits[1][1]["inline_keyboard"][0][0]["text"] == "⏳ 나중에"
+    assert edits[1][1]["inline_keyboard"][0][0]["callback_data"] == "noop:interaction:later"
+    assert edits[2][1]["inline_keyboard"][0][0]["text"] == "✅ 확인됨"
+    assert edits[2][1]["inline_keyboard"][0][0]["callback_data"] == "noop:interaction:checked"
+
+
+def test_poll_replies_keeps_state_when_message_edit_fails(tmp_path, monkeypatch, capsys) -> None:
+    settings = make_settings(tmp_path)
+    store = InteractionStore(settings.state_dir / "interactions.json")
+    store.upsert_sent(
+        interaction_id="trash-20260616-2000",
+        reminder_id="trash-2026-06-16",
+        title="분리수거",
+        action="내놨음",
+        scheduled_at=kst_datetime("2026-06-16", "20:00"),
+    )
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def get_updates(self, offset=None, timeout=None, allowed_updates=None) -> dict[str, object]:
+            return {
+                "ok": True,
+                "result": [
+                    {
+                        "update_id": 330,
+                        "callback_query": {
+                            "id": "cb-330",
+                            "data": "interact:trash-20260616-2000:done",
+                            "message": {"message_id": 9001, "chat": {"id": -200}},
+                        },
+                    }
+                ],
+            }
+
+        def answer_callback_query(self, callback_query_id: str, text: str = "") -> None:
+            pass
+
+        def edit_message_reply_markup(self, message_id: int, reply_markup, chat_id=None) -> None:
+            raise RuntimeError("message can't be edited")
+
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.poll_replies_cmd(settings) == 0
+
+    assert store.list_items()[0]["selected_response"] == "done"
+    assert "[WARN] Telegram editMessageReplyMarkup failed: message can't be edited" in capsys.readouterr().out
+
+
+def test_poll_replies_records_state_when_callback_message_is_missing(tmp_path, monkeypatch) -> None:
+    settings = make_settings(tmp_path)
+    store = InteractionStore(settings.state_dir / "interactions.json")
+    store.upsert_sent(
+        interaction_id="trash-20260616-2000",
+        reminder_id="trash-2026-06-16",
+        title="분리수거",
+        action="내놨음",
+        scheduled_at=kst_datetime("2026-06-16", "20:00"),
+    )
+    edit_calls = []
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def get_updates(self, offset=None, timeout=None, allowed_updates=None) -> dict[str, object]:
+            return {
+                "ok": True,
+                "result": [
+                    {
+                        "update_id": 340,
+                        "callback_query": {
+                            "id": "cb-340",
+                            "data": "interact:trash-20260616-2000:later",
+                        },
+                    }
+                ],
+            }
+
+        def answer_callback_query(self, callback_query_id: str, text: str = "") -> None:
+            pass
+
+        def edit_message_reply_markup(self, message_id: int, reply_markup, chat_id=None) -> None:
+            edit_calls.append((message_id, reply_markup, chat_id))
+
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.poll_replies_cmd(settings) == 0
+
+    assert store.list_items()[0]["selected_response"] == "later"
+    assert edit_calls == []
+
+
+def test_poll_replies_ignores_noop_callback_without_state_change(tmp_path, monkeypatch, capsys) -> None:
+    settings = make_settings(tmp_path)
+    answered_callbacks = []
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def get_updates(self, offset=None, timeout=None, allowed_updates=None) -> dict[str, object]:
+            return {
+                "ok": True,
+                "result": [
+                    {
+                        "update_id": 350,
+                        "callback_query": {
+                            "id": "cb-350",
+                            "data": "noop:interaction:done",
+                            "message": {"message_id": 9101, "chat": {"id": -200}},
+                        },
+                    }
+                ],
+            }
+
+        def answer_callback_query(self, callback_query_id: str, text: str = "") -> None:
+            answered_callbacks.append((callback_query_id, text))
+
+        def edit_message_reply_markup(self, message_id: int, reply_markup, chat_id=None) -> None:
+            raise AssertionError("noop callbacks should not edit messages")
+
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.poll_replies_cmd(settings) == 0
+
+    assert answered_callbacks == [("cb-350", "이미 처리되었습니다.")]
+    assert InteractionStore(settings.state_dir / "interactions.json").list_items() == []
+    assert "ignored noop callback" in capsys.readouterr().out
+
+
 def test_poll_replies_watch_uses_long_polling_and_can_stop_in_tests(tmp_path, monkeypatch, capsys) -> None:
     settings = make_settings(tmp_path)
     monkeypatch.setattr(cli, "get_settings", lambda: settings)
