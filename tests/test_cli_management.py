@@ -1185,6 +1185,64 @@ def test_run_once_sends_mac_status_with_checked_only_button(tmp_path, monkeypatc
     assert button["callback_data"].endswith(":checked")
 
 
+def test_run_once_sends_toothbrush_with_replaced_button(tmp_path, monkeypatch) -> None:
+    settings = make_settings(tmp_path)
+    sent = []
+
+    class FixedDatetime(cli.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return kst_datetime("2026-05-29", "21:30")
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def send_message(self, text: str, reply_markup=None) -> None:
+            sent.append((text, reply_markup))
+
+    monkeypatch.setattr(cli, "datetime", FixedDatetime)
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.run_once_cmd(settings, dry_run=False) == 0
+
+    assert len(sent) == 1
+    assert "칫솔 교체" in sent[0][0]
+    assert sent[0][1]["inline_keyboard"][0][0]["text"] == "교체했음"
+    assert sent[0][1]["inline_keyboard"][0][0]["callback_data"].endswith(":done")
+    assert sent[0][1]["inline_keyboard"][0][1]["text"] == "나중에"
+
+
+def test_run_once_sends_eyebrows_with_grooming_button(tmp_path, monkeypatch) -> None:
+    settings = make_settings(tmp_path)
+    sent = []
+
+    class FixedDatetime(cli.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return kst_datetime("2026-05-22", "20:40")
+
+    class FakeTelegramClient:
+        def __init__(self, token: str, chat_id: str) -> None:
+            self.token = token
+            self.chat_id = chat_id
+
+        def send_message(self, text: str, reply_markup=None) -> None:
+            sent.append((text, reply_markup))
+
+    monkeypatch.setattr(cli, "datetime", FixedDatetime)
+    monkeypatch.setattr(cli, "TelegramClient", FakeTelegramClient)
+
+    assert cli.run_once_cmd(settings, dry_run=False) == 0
+
+    assert len(sent) == 1
+    assert "눈썹 정리" in sent[0][0]
+    assert sent[0][1]["inline_keyboard"][0][0]["text"] == "정리했음"
+    assert sent[0][1]["inline_keyboard"][0][0]["callback_data"].endswith(":done")
+    assert sent[0][1]["inline_keyboard"][0][1]["text"] == "나중에"
+
+
 def test_interaction_callback_data_stays_compact_for_long_custom_reminder_id() -> None:
     reminder = cli.Reminder(
         reminder_id="very-long-custom-reminder-id-that-would-overflow-telegram-callback-data-without-hashing",
@@ -1207,5 +1265,7 @@ def test_upcoming_reminders_lists_distributed_defaults() -> None:
     assert ("주말 청소", "2026-05-16T14:00:00+09:00") in scheduled
     assert ("손톱 관리", "2026-05-20T21:00:00+09:00") in scheduled
     assert ("코털 정리", "2026-05-22T20:30:00+09:00") in scheduled
+    assert ("눈썹 정리", "2026-05-22T20:40:00+09:00") in scheduled
     assert ("귀지 정리", "2026-05-25T21:00:00+09:00") in scheduled
+    assert ("칫솔 교체", "2026-05-29T21:30:00+09:00") in scheduled
     assert ("화장실 청소", "2026-05-31T10:30:00+09:00") in scheduled

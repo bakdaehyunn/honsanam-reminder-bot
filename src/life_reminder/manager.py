@@ -107,11 +107,21 @@ def apply_fixed_overrides(config: dict[str, Any], fixed: dict[str, Any]) -> None
             for key in ("base_date", "days"):
                 if key in values:
                     config["nose_hair"][key] = values[key]
+        elif reminder_id == "eyebrows":
+            apply_section(config.setdefault("eyebrows", {}), values)
+            for key in ("base_date", "days"):
+                if key in values:
+                    config["eyebrows"][key] = values[key]
         elif reminder_id == "earwax":
             apply_section(config.setdefault("earwax", {}), values)
             for key in ("base_date", "days"):
                 if key in values:
                     config["earwax"][key] = values[key]
+        elif reminder_id == "toothbrush":
+            apply_section(config.setdefault("toothbrush", {}), values)
+            for key in ("base_date", "days"):
+                if key in values:
+                    config["toothbrush"][key] = values[key]
 
 
 def apply_section(section: dict[str, Any], values: dict[str, Any]) -> None:
@@ -179,9 +189,15 @@ def fixed_effective_values(reminder_id: str, config: dict[str, Any] | None) -> d
     if reminder_id == "nose-hair":
         section = config.get("nose_hair", {})
         return section_values(section, "코털 정리", "코털 정리하기", "거울 보고 삐져나온 것만 정리하기\n말할 때 은근히 먼저 보입니다.", extra_keys=("base_date", "days"))
+    if reminder_id == "eyebrows":
+        section = config.get("eyebrows", {})
+        return section_values(section, "눈썹 정리", "눈썹 정리하기", "삐져나온 눈썹만 가볍게 정리하기\n눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다.", extra_keys=("base_date", "days"))
     if reminder_id == "earwax":
         section = config.get("earwax", {})
         return section_values(section, "귀지 정리", "귀 주변 정리하기", "면봉으로 깊게 파지 말고 겉만 정리하기\n이어폰 쓸 때 생각보다 신경 쓰입니다.", extra_keys=("base_date", "days"))
+    if reminder_id == "toothbrush":
+        section = config.get("toothbrush", {})
+        return section_values(section, "칫솔 교체", "칫솔 교체하기", "칫솔모 벌어진 정도 확인하기\n한 달에 한 번 바꾸면 양치감이 달라집니다.", extra_keys=("base_date", "days"))
     if reminder_id in {"fingernails", "toenails"}:
         section = config.get("nails", {})
         if not isinstance(section, dict):

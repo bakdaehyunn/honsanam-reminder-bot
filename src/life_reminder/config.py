@@ -162,6 +162,14 @@ notify_time = "20:30"
 note = '''거울 보고 삐져나온 것만 정리하기
 말할 때 은근히 먼저 보입니다.'''
 
+[eyebrows]
+enabled = true
+base_date = "2026-05-22"
+days = 14
+notify_time = "20:40"
+note = '''삐져나온 눈썹만 가볍게 정리하기
+눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다.'''
+
 [earwax]
 enabled = true
 base_date = "2026-05-25"
@@ -169,6 +177,14 @@ days = 21
 notify_time = "21:00"
 note = '''면봉으로 깊게 파지 말고 겉만 정리하기
 이어폰 쓸 때 생각보다 신경 쓰입니다.'''
+
+[toothbrush]
+enabled = true
+base_date = "2026-05-29"
+days = 30
+notify_time = "21:30"
+note = '''칫솔모 벌어진 정도 확인하기
+한 달에 한 번 바꾸면 양치감이 달라집니다.'''
 """
 
 

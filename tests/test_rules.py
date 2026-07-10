@@ -124,6 +124,17 @@ def test_nose_hair_interval_reminder() -> None:
     assert "말할 때 은근히 먼저 보입니다." in reminder.message
 
 
+def test_eyebrows_interval_reminder() -> None:
+    reminders = due_reminders(kst_datetime("2026-05-22", "20:40"), config())
+
+    reminder = next(reminder for reminder in reminders if reminder.title == "눈썹 정리")
+    assert reminder.scheduled_at.isoformat() == "2026-05-22T20:40:00+09:00"
+    assert "14일 주기" in reminder.message
+    assert "눈썹 정리하기" in reminder.message
+    assert "삐져나온 눈썹만 가볍게 정리하기" in reminder.message
+    assert "눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다." in reminder.message
+
+
 def test_earwax_interval_reminder() -> None:
     reminders = due_reminders(kst_datetime("2026-05-25", "21:00"), config())
 
@@ -133,3 +144,14 @@ def test_earwax_interval_reminder() -> None:
     assert "귀 주변 정리하기" in reminder.message
     assert "면봉으로 깊게 파지 말고 겉만 정리하기" in reminder.message
     assert "이어폰 쓸 때 생각보다 신경 쓰입니다." in reminder.message
+
+
+def test_toothbrush_interval_reminder() -> None:
+    reminders = due_reminders(kst_datetime("2026-05-29", "21:30"), config())
+
+    reminder = next(reminder for reminder in reminders if reminder.title == "칫솔 교체")
+    assert reminder.scheduled_at.isoformat() == "2026-05-29T21:30:00+09:00"
+    assert "30일 주기" in reminder.message
+    assert "칫솔 교체하기" in reminder.message
+    assert "칫솔모 벌어진 정도 확인하기" in reminder.message
+    assert "한 달에 한 번 바꾸면 양치감이 달라집니다." in reminder.message

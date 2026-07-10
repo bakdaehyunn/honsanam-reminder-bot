@@ -79,21 +79,31 @@ def test_grooming_fixed_reminders_schedule_can_be_updated(tmp_path) -> None:
     path = tmp_path / "reminders.json"
 
     update_reminder(path, "nose-hair", {"time": "20:00", "base_date": "2026-05-29", "days": 10})
+    update_reminder(path, "eyebrows", {"time": "20:10", "base_date": "2026-05-29", "days": 10})
     update_reminder(path, "earwax", {"time": "20:30", "base_date": "2026-05-30", "days": 28})
+    update_reminder(path, "toothbrush", {"time": "21:30", "base_date": "2026-05-31", "days": 30})
 
     config = merge_config(
         {
             "nose_hair": {"enabled": True, "base_date": "2026-05-22", "days": 14, "notify_time": "20:30"},
+            "eyebrows": {"enabled": True, "base_date": "2026-05-22", "days": 14, "notify_time": "20:40"},
             "earwax": {"enabled": True, "base_date": "2026-05-25", "days": 21, "notify_time": "21:00"},
+            "toothbrush": {"enabled": True, "base_date": "2026-05-29", "days": 30, "notify_time": "21:00"},
         },
         load_management(path),
     )
     assert config["nose_hair"]["notify_time"] == "20:00"
     assert config["nose_hair"]["base_date"] == "2026-05-29"
     assert config["nose_hair"]["days"] == 10
+    assert config["eyebrows"]["notify_time"] == "20:10"
+    assert config["eyebrows"]["base_date"] == "2026-05-29"
+    assert config["eyebrows"]["days"] == 10
     assert config["earwax"]["notify_time"] == "20:30"
     assert config["earwax"]["base_date"] == "2026-05-30"
     assert config["earwax"]["days"] == 28
+    assert config["toothbrush"]["notify_time"] == "21:30"
+    assert config["toothbrush"]["base_date"] == "2026-05-31"
+    assert config["toothbrush"]["days"] == 30
 
 
 def test_fixed_reminder_rejects_unsupported_fields(tmp_path) -> None:

@@ -124,6 +124,18 @@ def scheduled_reminders_near(
     )
     if nose_hair:
         items.append(nose_hair)
+    eyebrows = interval_reminder(
+        now,
+        config.get("eyebrows", {}),
+        "eyebrows",
+        "눈썹 정리",
+        "눈썹 정리하기",
+        eyebrows_default_note,
+        tz,
+        pattern,
+    )
+    if eyebrows:
+        items.append(eyebrows)
     earwax = interval_reminder(
         now,
         config.get("earwax", {}),
@@ -136,6 +148,18 @@ def scheduled_reminders_near(
     )
     if earwax:
         items.append(earwax)
+    toothbrush = interval_reminder(
+        now,
+        config.get("toothbrush", {}),
+        "toothbrush",
+        "칫솔 교체",
+        "칫솔 교체하기",
+        toothbrush_default_note,
+        tz,
+        pattern,
+    )
+    if toothbrush:
+        items.append(toothbrush)
     items.extend(custom_reminders(now, config.get("custom", []), tz, pattern))
     return items
 
@@ -384,11 +408,29 @@ def nose_hair_default_note() -> str:
     )
 
 
+def eyebrows_default_note() -> str:
+    return "\n".join(
+        [
+            "삐져나온 눈썹만 가볍게 정리하기",
+            "눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다.",
+        ]
+    )
+
+
 def earwax_default_note() -> str:
     return "\n".join(
         [
             "면봉으로 깊게 파지 말고 겉만 정리하기",
             "이어폰 쓸 때 생각보다 신경 쓰입니다.",
+        ]
+    )
+
+
+def toothbrush_default_note() -> str:
+    return "\n".join(
+        [
+            "칫솔모 벌어진 정도 확인하기",
+            "한 달에 한 번 바꾸면 양치감이 달라집니다.",
         ]
     )
 

@@ -622,12 +622,14 @@ def interaction_labels_for_reminder(reminder: Reminder) -> list[tuple[str, str]]
     reminder_id = reminder.reminder_id
     if reminder_id.startswith("trash-"):
         return [("내놨음", "done"), ("나중에", "later")]
-    if reminder_id in {"fingernails", "toenails"} or reminder_id.startswith(("nose-hair-", "earwax-")):
+    if reminder_id in {"fingernails", "toenails"} or reminder_id.startswith(("nose-hair-", "eyebrows-", "earwax-")):
         return [("정리했음", "done"), ("나중에", "later")]
     if reminder_id.startswith(("weekend-cleaning-", "bathroom-cleaning-")):
         return [("청소했음", "done"), ("나중에", "later")]
     if reminder_id.startswith("bedding-wash-"):
         return [("빨래했음", "done"), ("나중에", "later")]
+    if reminder_id.startswith("toothbrush-"):
+        return [("교체했음", "done"), ("나중에", "later")]
     if reminder_id.startswith("mac-status-"):
         return [("확인했음", "checked")]
     return [("했음", "done"), ("나중에", "later")]
