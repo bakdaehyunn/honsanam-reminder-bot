@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from life_reminder.fixed_reminders import get_fixed_spec
 from life_reminder.schema import FIXED_IDS, ValidationError, validate_custom, validate_fixed_update
 
 
@@ -66,62 +67,37 @@ def apply_fixed_overrides(config: dict[str, Any], fixed: dict[str, Any]) -> None
     for reminder_id, values in fixed.items():
         if not isinstance(values, dict):
             continue
-        if reminder_id == "haircut":
-            apply_section(config.setdefault("haircut", {}), values)
-            if "base_date" in values:
-                config["haircut"]["base_date"] = values["base_date"]
-            for key in ("requires_confirmation", "confirmation_prompt", "followup_days"):
-                if key in values:
-                    config["haircut"][key] = values[key]
-        elif reminder_id in {"fingernails", "toenails"}:
-            section = config.setdefault("nails", {})
-            if "enabled" in values:
-                section[f"{reminder_id}_enabled"] = bool(values["enabled"])
-            if "time" in values:
-                section["notify_time"] = values["time"]
-            if "base_date" in values:
-                section["base_date"] = values["base_date"]
-            if "days" in values:
-                section[f"{reminder_id}_days"] = values["days"]
-            for key in ("title", "action", "note"):
-                if key in values:
-                    section[f"{reminder_id}_{key}"] = values[key]
-        elif reminder_id == "trash":
-            apply_section(config.setdefault("trash", {}), values)
-        elif reminder_id == "mac-status":
-            apply_section(config.setdefault("mac_status", {}), values)
-        elif reminder_id == "weekend-cleaning":
-            apply_section(config.setdefault("cleaning", {}), values)
-        elif reminder_id == "bedding-wash":
-            apply_section(config.setdefault("bedding", {}), values)
-            for key in ("base_date", "days"):
-                if key in values:
-                    config["bedding"][key] = values[key]
-        elif reminder_id == "bathroom-cleaning":
-            apply_section(config.setdefault("bathroom", {}), values)
-            for key in ("base_date", "days"):
-                if key in values:
-                    config["bathroom"][key] = values[key]
-        elif reminder_id == "nose-hair":
-            apply_section(config.setdefault("nose_hair", {}), values)
-            for key in ("base_date", "days"):
-                if key in values:
-                    config["nose_hair"][key] = values[key]
-        elif reminder_id == "eyebrows":
-            apply_section(config.setdefault("eyebrows", {}), values)
-            for key in ("base_date", "days"):
-                if key in values:
-                    config["eyebrows"][key] = values[key]
-        elif reminder_id == "earwax":
-            apply_section(config.setdefault("earwax", {}), values)
-            for key in ("base_date", "days"):
-                if key in values:
-                    config["earwax"][key] = values[key]
-        elif reminder_id == "toothbrush":
-            apply_section(config.setdefault("toothbrush", {}), values)
-            for key in ("base_date", "days"):
-                if key in values:
-                    config["toothbrush"][key] = values[key]
+        if reminder_id not in FIXED_IDS:
+            continue
+        apply_fixed_override(config, reminder_id, values)
+
+
+def apply_fixed_override(config: dict[str, Any], reminder_id: str, values: dict[str, Any]) -> None:
+    spec = get_fixed_spec(reminder_id)
+    section = config.setdefault(spec.config_section, {})
+    if not isinstance(section, dict):
+        return
+    if spec.section_prefix:
+        apply_prefixed_section(section, spec.section_prefix, values)
+        return
+    apply_section(section, values)
+    for key in ("base_date", "days", "requires_confirmation", "confirmation_prompt", "followup_days"):
+        if key in values:
+            section[key] = values[key]
+
+
+def apply_prefixed_section(section: dict[str, Any], prefix: str, values: dict[str, Any]) -> None:
+    if "enabled" in values:
+        section[f"{prefix}_enabled"] = bool(values["enabled"])
+    if "time" in values:
+        section["notify_time"] = values["time"]
+    if "base_date" in values:
+        section["base_date"] = values["base_date"]
+    if "days" in values:
+        section[f"{prefix}_days"] = values["days"]
+    for key in ("title", "action", "note"):
+        if key in values:
+            section[f"{prefix}_{key}"] = values[key]
 
 
 def apply_section(section: dict[str, Any], values: dict[str, Any]) -> None:
@@ -162,81 +138,39 @@ def get_reminder(management: dict[str, Any], reminder_id: str, effective_config:
 def fixed_effective_values(reminder_id: str, config: dict[str, Any] | None) -> dict[str, Any]:
     if config is None:
         return {}
-    if reminder_id == "haircut":
-        section = config.get("haircut", {})
-        return section_values(
-            section,
-            "미용실 예약",
-            "오늘 미용실 예약하기",
-            "이번 주 가능한 시간 먼저 확인하기\n머리만 정리해도 인상이 꽤 달라집니다.",
-            extra_keys=("base_date", "requires_confirmation", "confirmation_prompt", "followup_days"),
-        )
-    if reminder_id == "trash":
-        section = config.get("trash", {})
-        return section_values(section, "분리수거", "오늘 분리수거 내놓기", "오늘 23:00쯤 수거 예정입니다.\n종량제 봉투와 음식물 봉투 여유분도 확인해 주세요.\n재활용품은 비우고 헹구면 뒤처리가 편합니다.", extra_keys=("weekdays",))
-    if reminder_id == "mac-status":
-        section = config.get("mac_status", {})
-        return section_values(section, "맥북 상태점검", "맥북 상태 확인", "배터리, 저장공간, 업데이트 상태 확인하기\n오래 켜져 있으면 재부팅 한 번 해 주세요.", extra_keys=("weekday",))
-    if reminder_id == "weekend-cleaning":
-        section = config.get("cleaning", {})
-        return section_values(section, "주말 청소", "주말 청소 루틴 진행하기", "바닥, 책상, 설거지, 쓰레기부터 정리하기\n집이 정리되면 주말이 덜 밀립니다.", extra_keys=("weekday",))
-    if reminder_id == "bedding-wash":
-        section = config.get("bedding", {})
-        return section_values(section, "이불 빨래", "이불 빨래하기", "이불 커버와 베개 커버도 같이 확인하기\n잠자리가 산뜻하면 잠도 편합니다.", extra_keys=("base_date", "days"))
-    if reminder_id == "bathroom-cleaning":
-        section = config.get("bathroom", {})
-        return section_values(section, "화장실 청소", "화장실 청소하기", "변기, 세면대, 배수구부터 정리하기\n화장실은 미루면 바로 티 납니다.", extra_keys=("base_date", "days"))
-    if reminder_id == "nose-hair":
-        section = config.get("nose_hair", {})
-        return section_values(section, "코털 정리", "코털 정리하기", "거울 보고 삐져나온 것만 정리하기\n말할 때 은근히 먼저 보입니다.", extra_keys=("base_date", "days"))
-    if reminder_id == "eyebrows":
-        section = config.get("eyebrows", {})
-        return section_values(section, "눈썹 정리", "눈썹 정리하기", "삐져나온 눈썹만 가볍게 정리하기\n눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다.", extra_keys=("base_date", "days"))
-    if reminder_id == "earwax":
-        section = config.get("earwax", {})
-        return section_values(section, "귀지 정리", "귀 주변 정리하기", "면봉으로 깊게 파지 말고 겉만 정리하기\n이어폰 쓸 때 생각보다 신경 쓰입니다.", extra_keys=("base_date", "days"))
-    if reminder_id == "toothbrush":
-        section = config.get("toothbrush", {})
-        return section_values(section, "칫솔 교체", "칫솔 교체하기", "칫솔모 벌어진 정도 확인하기\n한 달에 한 번 바꾸면 양치감이 달라집니다.", extra_keys=("base_date", "days"))
-    if reminder_id in {"fingernails", "toenails"}:
-        section = config.get("nails", {})
+    if reminder_id not in FIXED_IDS:
+        return {}
+    spec = get_fixed_spec(reminder_id)
+    section = config.get(spec.config_section, {})
+    if spec.section_prefix:
         if not isinstance(section, dict):
             return {}
-        title = "손톱 관리" if reminder_id == "fingernails" else "발톱 관리"
-        action = "손톱 자르기" if reminder_id == "fingernails" else "발톱 자르기"
-        note = (
-            "손톱 끝만 깔끔하게 정리하기\n손 볼 때 생각보다 티 납니다."
-            if reminder_id == "fingernails"
-            else "길어지기 전에 미리 정리하기\n양말 신을 때 거슬리기 전에 정리해 주세요."
-        )
-        prefix = reminder_id
+        prefix = spec.section_prefix
         return {
             "enabled": bool(section.get("enabled", True)) and bool(section.get(f"{prefix}_enabled", True)),
-            "title": section.get(f"{prefix}_title", title),
+            "title": section.get(f"{prefix}_title", spec.title),
             "time": section.get("notify_time"),
             "base_date": section.get("base_date"),
             "days": section.get(f"{prefix}_days"),
-            "action": section.get(f"{prefix}_action", action),
-            "note": section.get(f"{prefix}_note", note),
+            "action": section.get(f"{prefix}_action", spec.default_action),
+            "note": section.get(f"{prefix}_note", spec.default_note),
         }
-    return {}
+    return section_values(section, spec, extra_keys=spec.extra_effective_keys)
 
 
 def section_values(
     section: object,
-    default_title: str,
-    default_action: str,
-    default_note: str,
+    spec: Any,
     extra_keys: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     if not isinstance(section, dict):
         return {}
     values: dict[str, Any] = {
         "enabled": bool(section.get("enabled", True)),
-        "title": section.get("title", default_title),
+        "title": section.get("title", spec.title),
         "time": section.get("notify_time"),
-        "action": section.get("action", default_action),
-        "note": section.get("note", default_note),
+        "action": section.get("action", spec.default_action),
+        "note": section.get("note", spec.default_note),
     }
     for key in extra_keys:
         if key in section:

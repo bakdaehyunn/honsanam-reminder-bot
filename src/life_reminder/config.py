@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import os
+import json
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from life_reminder.fixed_reminders import default_reminder_sections
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,91 +104,29 @@ def write_default_files(root: Path = ROOT) -> list[str]:
 
 
 def default_reminders_toml() -> str:
-    return """[haircut]
-enabled = true
-base_date = "2026-05-10"
-interval_months = 1
-notify_time = "08:45"
-weekend_policy = "previous_sunday"
-requires_confirmation = true
-confirmation_prompt = "미용실 예약했나요?"
-followup_days = 7
+    chunks: list[str] = []
+    for section, values in default_reminder_sections():
+        chunks.append(f"[{section}]")
+        chunks.extend(f"{key} = {toml_value(value)}" for key, value in values.items())
+        chunks.append("")
+    return "\n".join(chunks)
 
-[nails]
-enabled = true
-base_date = "2026-05-13"
-fingernails_days = 7
-toenails_days = 21
-notify_time = "21:00"
 
-[trash]
-enabled = true
-weekdays = ["tue", "thu", "sun"]
-notify_time = "20:00"
-note = '''오늘 23:00쯤 수거 예정입니다.
-종량제 봉투와 음식물 봉투 여유분도 확인해 주세요.
-재활용품은 비우고 헹구면 뒤처리가 편합니다.'''
+def toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(item) for item in value) + "]"
+    text = str(value)
+    if "\n" in text:
+        return "'''" + text + "'''"
+    return json_string(text)
 
-[mac_status]
-enabled = true
-weekday = "sat"
-notify_time = "10:00"
 
-[cleaning]
-enabled = true
-weekday = "sat"
-notify_time = "14:00"
-note = '''바닥, 책상, 설거지, 쓰레기부터 정리하기
-집이 정리되면 주말이 덜 밀립니다.'''
-
-[bedding]
-enabled = true
-base_date = "2026-05-24"
-days = 14
-notify_time = "14:00"
-note = '''이불 커버와 베개 커버도 같이 확인하기
-잠자리가 산뜻하면 잠도 편합니다.'''
-
-[bathroom]
-enabled = true
-base_date = "2026-05-17"
-days = 14
-notify_time = "10:30"
-note = '''변기, 세면대, 배수구부터 정리하기
-화장실은 미루면 바로 티 납니다.'''
-
-[nose_hair]
-enabled = true
-base_date = "2026-05-22"
-days = 14
-notify_time = "20:30"
-note = '''거울 보고 삐져나온 것만 정리하기
-말할 때 은근히 먼저 보입니다.'''
-
-[eyebrows]
-enabled = true
-base_date = "2026-05-22"
-days = 14
-notify_time = "20:40"
-note = '''삐져나온 눈썹만 가볍게 정리하기
-눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다.'''
-
-[earwax]
-enabled = true
-base_date = "2026-05-25"
-days = 21
-notify_time = "21:00"
-note = '''면봉으로 깊게 파지 말고 겉만 정리하기
-이어폰 쓸 때 생각보다 신경 쓰입니다.'''
-
-[toothbrush]
-enabled = true
-base_date = "2026-05-29"
-days = 30
-notify_time = "21:30"
-note = '''칫솔모 벌어진 정도 확인하기
-한 달에 한 번 바꾸면 양치감이 달라집니다.'''
-"""
+def json_string(value: str) -> str:
+    return json.dumps(value, ensure_ascii=False)
 
 
 def set_env_for_process(env_file: Path = DEFAULT_ENV_FILE) -> None:

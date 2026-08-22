@@ -3,47 +3,13 @@ from __future__ import annotations
 import re
 from datetime import date
 
+from life_reminder.fixed_reminders import fixed_reminder_ids, fixed_update_fields
+
 
 WEEKDAYS = {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 CUSTOM_KINDS = {"one-off", "weekly", "interval"}
-FIXED_IDS = {
-    "bathroom-cleaning",
-    "bedding-wash",
-    "haircut",
-    "fingernails",
-    "toenails",
-    "nose-hair",
-    "eyebrows",
-    "earwax",
-    "toothbrush",
-    "trash",
-    "mac-status",
-    "weekend-cleaning",
-}
-FIXED_UPDATE_FIELDS = {
-    "haircut": {
-        "enabled",
-        "title",
-        "action",
-        "note",
-        "time",
-        "base_date",
-        "requires_confirmation",
-        "confirmation_prompt",
-        "followup_days",
-    },
-    "fingernails": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "toenails": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "nose-hair": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "eyebrows": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "earwax": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "toothbrush": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "trash": {"enabled", "title", "action", "note", "time"},
-    "mac-status": {"enabled", "title", "action", "note", "time", "weekday"},
-    "weekend-cleaning": {"enabled", "title", "action", "note", "time", "weekday"},
-    "bedding-wash": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-    "bathroom-cleaning": {"enabled", "title", "action", "note", "time", "base_date", "days"},
-}
+FIXED_IDS = fixed_reminder_ids()
+FIXED_UPDATE_FIELDS = fixed_update_fields()
 ID_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,63}$")
 TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 

@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from life_reminder.fixed_reminders import FixedReminderSpec, fixed_specs_by_kind, get_fixed_spec
 from life_reminder.messages import card
 from life_reminder.patterns import MessagePattern
 
@@ -64,107 +65,21 @@ def scheduled_reminders_near(
     trash = trash_reminder(now, config.get("trash", {}), tz, pattern)
     if trash:
         items.append(trash)
-    mac = weekly_reminder(
-        now,
-        config.get("mac_status", {}),
-        "mac-status",
-        "맥북 상태점검",
-        "맥북 상태 확인",
-        mac_status_default_note(mac_status_text),
-        tz,
-        pattern,
-    )
-    if mac:
-        items.append(mac)
-    cleaning = weekly_reminder(
-        now,
-        config.get("cleaning", {}),
-        "weekend-cleaning",
-        "주말 청소",
-        "주말 청소 루틴 진행하기",
-        fixed_weekly_default_note("weekend-cleaning"),
-        tz,
-        pattern,
-    )
-    if cleaning:
-        items.append(cleaning)
-    bedding = interval_reminder(
-        now,
-        config.get("bedding", {}),
-        "bedding-wash",
-        "이불 빨래",
-        "이불 빨래하기",
-        bedding_default_note,
-        tz,
-        pattern,
-    )
-    if bedding:
-        items.append(bedding)
-    bathroom = interval_reminder(
-        now,
-        config.get("bathroom", {}),
-        "bathroom-cleaning",
-        "화장실 청소",
-        "화장실 청소하기",
-        bathroom_default_note,
-        tz,
-        pattern,
-    )
-    if bathroom:
-        items.append(bathroom)
-    nose_hair = interval_reminder(
-        now,
-        config.get("nose_hair", {}),
-        "nose-hair",
-        "코털 정리",
-        "코털 정리하기",
-        nose_hair_default_note,
-        tz,
-        pattern,
-    )
-    if nose_hair:
-        items.append(nose_hair)
-    eyebrows = interval_reminder(
-        now,
-        config.get("eyebrows", {}),
-        "eyebrows",
-        "눈썹 정리",
-        "눈썹 정리하기",
-        eyebrows_default_note,
-        tz,
-        pattern,
-    )
-    if eyebrows:
-        items.append(eyebrows)
-    earwax = interval_reminder(
-        now,
-        config.get("earwax", {}),
-        "earwax",
-        "귀지 정리",
-        "귀 주변 정리하기",
-        earwax_default_note,
-        tz,
-        pattern,
-    )
-    if earwax:
-        items.append(earwax)
-    toothbrush = interval_reminder(
-        now,
-        config.get("toothbrush", {}),
-        "toothbrush",
-        "칫솔 교체",
-        "칫솔 교체하기",
-        toothbrush_default_note,
-        tz,
-        pattern,
-    )
-    if toothbrush:
-        items.append(toothbrush)
+    for spec in fixed_specs_by_kind("weekly"):
+        default_note = mac_status_default_note(mac_status_text) if spec.reminder_id == "mac-status" else spec.default_note
+        reminder = weekly_reminder(now, config.get(spec.config_section, {}), spec, default_note, tz, pattern)
+        if reminder:
+            items.append(reminder)
+    for spec in fixed_specs_by_kind("interval"):
+        reminder = interval_reminder(now, config.get(spec.config_section, {}), spec, tz, pattern)
+        if reminder:
+            items.append(reminder)
     items.extend(custom_reminders(now, config.get("custom", []), tz, pattern))
     return items
 
 
 def haircut_reminders(now: datetime, settings: dict[str, Any], tz: object, pattern: MessagePattern) -> list[Reminder]:
+    spec = get_fixed_spec("haircut")
     if not settings.get("enabled", True):
         return []
     base = parse_date(str(settings.get("base_date", "2026-05-10")))
@@ -182,12 +97,12 @@ def haircut_reminders(now: datetime, settings: dict[str, Any], tz: object, patte
             Reminder(
                 reminder_id=f"haircut-booking-{haircut_day.isoformat()}",
                 scheduled_at=scheduled,
-                title=str(settings.get("title") or "미용실 예약"),
+                title=str(settings.get("title") or spec.title),
                 message=card(
-                    str(settings.get("title") or "미용실 예약"),
+                    str(settings.get("title") or spec.title),
                     f"{format_date_ko(haircut_day)} 헤어컷 예정",
-                    str(settings.get("action") or "오늘 미용실 예약하기"),
-                    str(settings.get("note") or haircut_note()),
+                    str(settings.get("action") or spec.default_action),
+                    str(settings.get("note") or spec.default_note),
                     pattern,
                 ),
             )
@@ -206,33 +121,35 @@ def nail_reminders(now: datetime, settings: dict[str, Any], tz: object, pattern:
     fingernails_days = int(settings.get("fingernails_days", 7))
     toenails_days = int(settings.get("toenails_days", 21))
     if settings.get("fingernails_enabled", True) and days_since >= 0 and days_since % fingernails_days == 0:
-        title = str(settings.get("fingernails_title") or "손톱 관리")
+        spec = get_fixed_spec("fingernails")
+        title = str(settings.get("fingernails_title") or spec.title)
         reminders.append(
             Reminder(
-                reminder_id="fingernails",
+                reminder_id=spec.reminder_id,
                 scheduled_at=scheduled,
                 title=title,
                 message=card(
                     title,
                     f"손톱 {fingernails_days}일 주기",
-                    str(settings.get("fingernails_action") or "손톱 자르기"),
-                    str(settings.get("fingernails_note") or fingernails_default_note()),
+                    str(settings.get("fingernails_action") or spec.default_action),
+                    str(settings.get("fingernails_note") or spec.default_note),
                     pattern,
                 ),
             )
         )
     if settings.get("toenails_enabled", True) and days_since >= 0 and days_since % toenails_days == 0:
-        title = str(settings.get("toenails_title") or "발톱 관리")
+        spec = get_fixed_spec("toenails")
+        title = str(settings.get("toenails_title") or spec.title)
         reminders.append(
             Reminder(
-                reminder_id="toenails",
+                reminder_id=spec.reminder_id,
                 scheduled_at=scheduled,
                 title=title,
                 message=card(
                     title,
                     f"발톱 {toenails_days}일 주기",
-                    str(settings.get("toenails_action") or "발톱 자르기"),
-                    str(settings.get("toenails_note") or toenails_default_note()),
+                    str(settings.get("toenails_action") or spec.default_action),
+                    str(settings.get("toenails_note") or spec.default_note),
                     pattern,
                 ),
             )
@@ -241,6 +158,7 @@ def nail_reminders(now: datetime, settings: dict[str, Any], tz: object, pattern:
 
 
 def trash_reminder(now: datetime, settings: dict[str, Any], tz: object, pattern: MessagePattern) -> Reminder | None:
+    spec = get_fixed_spec("trash")
     if not settings.get("enabled", True):
         return None
     weekdays = {WEEKDAYS[item] for item in settings.get("weekdays", ["tue", "thu", "sun"])}
@@ -250,51 +168,33 @@ def trash_reminder(now: datetime, settings: dict[str, Any], tz: object, pattern:
     return Reminder(
         reminder_id=f"trash-{now.date().isoformat()}",
         scheduled_at=scheduled,
-        title=str(settings.get("title") or "분리수거"),
+        title=str(settings.get("title") or spec.title),
         message=card(
-            str(settings.get("title") or "분리수거"),
+            str(settings.get("title") or spec.title),
             f"{format_date_ko(now.date())} {scheduled:%H:%M}",
-            str(settings.get("action") or "오늘 분리수거 내놓기"),
-            str(settings.get("note") or trash_default_note()),
+            str(settings.get("action") or spec.default_action),
+            str(settings.get("note") or spec.default_note),
             pattern,
         ),
     )
 
 
 def trash_default_note() -> str:
-    return "\n".join(
-        [
-            "오늘 23:00쯤 수거 예정입니다.",
-            "종량제 봉투와 음식물 봉투 여유분도 확인해 주세요.",
-            "재활용품은 비우고 헹구면 뒤처리가 편합니다.",
-        ]
-    )
+    return get_fixed_spec("trash").default_note
 
 
 def fingernails_default_note() -> str:
-    return "\n".join(
-        [
-            "손톱 끝만 깔끔하게 정리하기",
-            "손 볼 때 생각보다 티 납니다.",
-        ]
-    )
+    return get_fixed_spec("fingernails").default_note
 
 
 def toenails_default_note() -> str:
-    return "\n".join(
-        [
-            "길어지기 전에 미리 정리하기",
-            "양말 신을 때 거슬리기 전에 정리해 주세요.",
-        ]
-    )
+    return get_fixed_spec("toenails").default_note
 
 
 def weekly_reminder(
     now: datetime,
     settings: dict[str, Any],
-    reminder_id: str,
-    title: str,
-    default_action: str,
+    spec: FixedReminderSpec,
     default_note: str,
     tz: object,
     pattern: MessagePattern,
@@ -305,15 +205,15 @@ def weekly_reminder(
     if now.weekday() != weekday:
         return None
     scheduled = datetime.combine(now.date(), parse_time(str(settings.get("notify_time", "10:00"))), tzinfo=tz)
-    title = str(settings.get("title") or title)
+    title = str(settings.get("title") or spec.title)
     return Reminder(
-        reminder_id=f"{reminder_id}-{now.date().isoformat()}",
+        reminder_id=f"{spec.reminder_id}-{now.date().isoformat()}",
         scheduled_at=scheduled,
         title=title,
         message=card(
             title,
             f"{format_date_ko(now.date())} {scheduled:%H:%M}",
-            str(settings.get("action") or default_action),
+            str(settings.get("action") or spec.default_action),
             str(settings.get("note") or default_note),
             pattern,
         ),
@@ -323,10 +223,7 @@ def weekly_reminder(
 def interval_reminder(
     now: datetime,
     settings: dict[str, Any],
-    reminder_id: str,
-    title: str,
-    action: str,
-    default_note_func: Any,
+    spec: FixedReminderSpec,
     tz: object,
     pattern: MessagePattern,
 ) -> Reminder | None:
@@ -340,30 +237,23 @@ def interval_reminder(
     if days_since < 0 or days_since % days != 0:
         return None
     scheduled = datetime.combine(now.date(), parse_time(str(settings.get("notify_time", "11:00"))), tzinfo=tz)
-    title = str(settings.get("title") or title)
+    title = str(settings.get("title") or spec.title)
     return Reminder(
-        reminder_id=f"{reminder_id}-{now.date().isoformat()}",
+        reminder_id=f"{spec.reminder_id}-{now.date().isoformat()}",
         scheduled_at=scheduled,
         title=title,
         message=card(
             title,
             f"{days}일 주기, {format_date_ko(now.date())} {scheduled:%H:%M}",
-            str(settings.get("action") or action),
-            str(settings.get("note") or default_note_func()),
+            str(settings.get("action") or spec.default_action),
+            str(settings.get("note") or spec.default_note),
             pattern,
         ),
     )
 
 
 def fixed_weekly_default_note(reminder_id: str) -> str:
-    if reminder_id == "weekend-cleaning":
-        return "\n".join(
-            [
-                "바닥, 책상, 설거지, 쓰레기부터 정리하기",
-                "집이 정리되면 주말이 덜 밀립니다.",
-            ]
-        )
-    return ""
+    return get_fixed_spec(reminder_id).default_note
 
 
 def mac_status_default_note(status_text: str) -> str:
@@ -373,66 +263,33 @@ def mac_status_default_note(status_text: str) -> str:
     else:
         lines.append("상태 수집 결과가 없습니다.")
     lines.extend(
-        [
-            "배터리, 저장공간, 업데이트 상태 확인하기",
-            "오래 켜져 있으면 재부팅 한 번 해 주세요.",
-        ]
+        get_fixed_spec("mac-status").default_note.splitlines()
     )
     return "\n".join(lines)
 
 
 def bedding_default_note() -> str:
-    return "\n".join(
-        [
-            "이불 커버와 베개 커버도 같이 확인하기",
-            "잠자리가 산뜻하면 잠도 편합니다.",
-        ]
-    )
+    return get_fixed_spec("bedding-wash").default_note
 
 
 def bathroom_default_note() -> str:
-    return "\n".join(
-        [
-            "변기, 세면대, 배수구부터 정리하기",
-            "화장실은 미루면 바로 티 납니다.",
-        ]
-    )
+    return get_fixed_spec("bathroom-cleaning").default_note
 
 
 def nose_hair_default_note() -> str:
-    return "\n".join(
-        [
-            "거울 보고 삐져나온 것만 정리하기",
-            "말할 때 은근히 먼저 보입니다.",
-        ]
-    )
+    return get_fixed_spec("nose-hair").default_note
 
 
 def eyebrows_default_note() -> str:
-    return "\n".join(
-        [
-            "삐져나온 눈썹만 가볍게 정리하기",
-            "눈썹 라인만 정리해도 얼굴이 깔끔해 보입니다.",
-        ]
-    )
+    return get_fixed_spec("eyebrows").default_note
 
 
 def earwax_default_note() -> str:
-    return "\n".join(
-        [
-            "면봉으로 깊게 파지 말고 겉만 정리하기",
-            "이어폰 쓸 때 생각보다 신경 쓰입니다.",
-        ]
-    )
+    return get_fixed_spec("earwax").default_note
 
 
 def toothbrush_default_note() -> str:
-    return "\n".join(
-        [
-            "칫솔모 벌어진 정도 확인하기",
-            "한 달에 한 번 바꾸면 양치감이 달라집니다.",
-        ]
-    )
+    return get_fixed_spec("toothbrush").default_note
 
 
 def custom_reminders(now: datetime, records: object, tz: object, pattern: MessagePattern) -> list[Reminder]:
@@ -513,12 +370,7 @@ def apply_haircut_weekend_policy(value: date, policy: str) -> date:
 
 
 def haircut_note() -> str:
-    return "\n".join(
-        [
-            "이번 주 가능한 시간 먼저 확인하기",
-            "머리만 정리해도 인상이 꽤 달라집니다.",
-        ]
-    )
+    return get_fixed_spec("haircut").default_note
 
 
 def parse_date(value: str) -> date:

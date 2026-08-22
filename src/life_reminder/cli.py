@@ -21,6 +21,7 @@ from life_reminder.config import (
     load_reminders,
     write_default_files,
 )
+from life_reminder.fixed_reminders import FixedReminderSpec, fixed_spec_for_scheduled_id
 from life_reminder.interactions import InteractionStore
 from life_reminder.mac_status import collect_status
 from life_reminder.manager import (
@@ -563,34 +564,44 @@ def run_once_cmd(settings: Settings, dry_run: bool) -> int:
 
 
 def is_confirmation_reminder(reminder: Reminder, config: dict[str, object]) -> bool:
-    haircut = config.get("haircut", {})
+    spec = fixed_spec_for_scheduled_id(reminder.reminder_id)
+    if spec is None or not spec.requires_confirmation:
+        return False
+    section = config.get(spec.config_section, {})
     return (
-        reminder.reminder_id.startswith("haircut-booking-")
-        and isinstance(haircut, dict)
-        and bool(haircut.get("requires_confirmation", False))
+        isinstance(section, dict)
+        and bool(section.get("requires_confirmation", spec.requires_confirmation))
     )
 
 
-def confirmation_prompt(config: dict[str, object]) -> str:
-    haircut = config.get("haircut", {})
-    if not isinstance(haircut, dict):
-        return "완료했나요?"
-    return str(haircut.get("confirmation_prompt") or "완료했나요?")
+def confirmation_spec_for_reminder(reminder: Reminder) -> FixedReminderSpec | None:
+    spec = fixed_spec_for_scheduled_id(reminder.reminder_id)
+    if spec is None or not spec.requires_confirmation:
+        return None
+    return spec
 
 
-def confirmation_followup_days(config: dict[str, object]) -> int:
-    haircut = config.get("haircut", {})
-    if not isinstance(haircut, dict):
-        return 7
-    return int(haircut.get("followup_days", 7))
+def confirmation_prompt(config: dict[str, object], spec: FixedReminderSpec) -> str:
+    section = config.get(spec.config_section, {})
+    if not isinstance(section, dict):
+        return spec.confirmation_prompt or "완료했나요?"
+    return str(section.get("confirmation_prompt") or spec.confirmation_prompt or "완료했나요?")
 
 
-def confirmation_keyboard(confirmation_id: str) -> dict[str, object]:
+def confirmation_followup_days(config: dict[str, object], spec: FixedReminderSpec) -> int:
+    section = config.get(spec.config_section, {})
+    if not isinstance(section, dict):
+        return int(spec.followup_days or 7)
+    return int(section.get("followup_days", spec.followup_days or 7))
+
+
+def confirmation_keyboard(confirmation_id: str, spec: FixedReminderSpec | None = None) -> dict[str, object]:
+    labels = spec.interaction_labels if spec is not None else (("예약했음", "yes"), ("아직", "no"))
     return {
         "inline_keyboard": [
             [
-                {"text": "예약했음", "callback_data": f"confirm:{confirmation_id}:yes"},
-                {"text": "아직", "callback_data": f"confirm:{confirmation_id}:no"},
+                {"text": text, "callback_data": f"confirm:{confirmation_id}:{answer}"}
+                for text, answer in labels
             ]
         ]
     }
@@ -619,19 +630,9 @@ def interaction_keyboard(reminder: Reminder) -> dict[str, object]:
 
 
 def interaction_labels_for_reminder(reminder: Reminder) -> list[tuple[str, str]]:
-    reminder_id = reminder.reminder_id
-    if reminder_id.startswith("trash-"):
-        return [("내놨음", "done"), ("나중에", "later")]
-    if reminder_id in {"fingernails", "toenails"} or reminder_id.startswith(("nose-hair-", "eyebrows-", "earwax-")):
-        return [("정리했음", "done"), ("나중에", "later")]
-    if reminder_id.startswith(("weekend-cleaning-", "bathroom-cleaning-")):
-        return [("청소했음", "done"), ("나중에", "later")]
-    if reminder_id.startswith("bedding-wash-"):
-        return [("빨래했음", "done"), ("나중에", "later")]
-    if reminder_id.startswith("toothbrush-"):
-        return [("교체했음", "done"), ("나중에", "later")]
-    if reminder_id.startswith("mac-status-"):
-        return [("확인했음", "checked")]
+    spec = fixed_spec_for_scheduled_id(reminder.reminder_id)
+    if spec is not None and not spec.requires_confirmation:
+        return list(spec.interaction_labels)
     return [("했음", "done"), ("나중에", "later")]
 
 
@@ -650,8 +651,11 @@ def send_confirmation_reminder(
     reminder: Reminder,
     config: dict[str, object],
 ) -> None:
-    prompt = confirmation_prompt(config)
-    client.send_message(confirmation_message(reminder.message, prompt), reply_markup=confirmation_keyboard(reminder.reminder_id))
+    spec = confirmation_spec_for_reminder(reminder)
+    if spec is None:
+        return
+    prompt = confirmation_prompt(config, spec)
+    client.send_message(confirmation_message(reminder.message, prompt), reply_markup=confirmation_keyboard(reminder.reminder_id, spec))
     store.upsert_pending(
         confirmation_id=reminder.reminder_id,
         reminder_id=reminder.reminder_id,
@@ -660,7 +664,7 @@ def send_confirmation_reminder(
         prompt=prompt,
         scheduled_at=reminder.scheduled_at,
         prompted_at=reminder.scheduled_at,
-        followup_days=confirmation_followup_days(config),
+        followup_days=confirmation_followup_days(config, spec),
     )
 
 
@@ -668,7 +672,8 @@ def send_confirmation_followup(client: TelegramClient, store: ConfirmationStore,
     item = store.get(reminder.reminder_id)
     if item is None:
         return
-    client.send_message(reminder.message, reply_markup=confirmation_keyboard(reminder.reminder_id))
+    spec = fixed_spec_for_scheduled_id(str(item.get("reminder_id") or reminder.reminder_id))
+    client.send_message(reminder.message, reply_markup=confirmation_keyboard(reminder.reminder_id, spec))
     store.upsert_pending(
         confirmation_id=reminder.reminder_id,
         reminder_id=str(item.get("reminder_id") or reminder.reminder_id),
