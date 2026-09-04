@@ -1,5 +1,10 @@
 # 혼사남 알림봇
 
+> **Moved:** Honsanam Reminder's active life-reminder development now lives in
+> [Darchivebot](https://github.com/bakdaehyunn/darchivebot). This repository is
+> retained as a legacy reference and rollback source; its launchd agents are no
+> longer used in the current installation.
+
 혼사남 알림봇은 혼자 사는 남자를 위한 생활 루틴 알림 프로젝트입니다.
 
 미용실 예약, 손톱과 발톱 정리, 집 청소, 분리수거, 이불 빨래처럼 반복적으로 신경 써야 하는 일을 정해진 시간에 알려 줍니다. 자주 필요한 생활 루틴은 기본 항목으로 제공되며, 각 항목은 원하는 주기와 시간에 맞게 설정할 수 있습니다.
