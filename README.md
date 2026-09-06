@@ -1,7 +1,7 @@
 # 혼사남 알림봇
 
 > **Moved:** Honsanam Reminder's active life-reminder development now lives in
-> [Darchivebot](https://github.com/bakdaehyunn/darchivebot). This repository is
+> [DaLife](https://github.com/bakdaehyunn/dalife). This repository is
 > retained as a legacy reference and rollback source; its launchd agents are no
 > longer used in the current installation.
 
