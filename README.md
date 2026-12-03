@@ -1,9 +1,15 @@
 # 혼사남 알림봇
 
-> **Moved:** Honsanam Reminder's active life-reminder development now lives in
-> [DaLife](https://github.com/bakdaehyunn/dalife). This repository is
-> retained as a legacy reference and rollback source; its launchd agents are no
-> longer used in the current installation.
+Honsanam runs independently with its own Telegram settings and local reminder
+state. For installations previously migrated to DaLife, preview sent-history
+reconciliation without changing active state:
+
+```bash
+python -m life_reminder.stage_sent_history /path/to/source.sqlite3
+```
+
+Use `--stage` with a new local file to write the merged history for review.
+This does not migrate schedules or pending confirmations.
 
 혼사남 알림봇은 혼자 사는 남자를 위한 생활 루틴 알림 프로젝트입니다.
 
