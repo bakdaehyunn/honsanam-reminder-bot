@@ -53,7 +53,7 @@ cat > "$SENDER_PLIST" <<PLIST
   <key>WorkingDirectory</key>
   <string>$ROOT</string>
   <key>StartInterval</key>
-  <integer>300</integer>
+  <integer>120</integer>
   <key>StandardOutPath</key>
   <string>$ROOT/.local/logs/sender.out</string>
   <key>StandardErrorPath</key>
@@ -66,6 +66,9 @@ launchctl unload "$OLD_PLIST" 2>/dev/null || true
 launchctl unload "$REPLIES_PLIST" 2>/dev/null || true
 launchctl unload "$SENDER_PLIST" 2>/dev/null || true
 rm -f "$OLD_PLIST"
+DOMAIN="gui/$(id -u)"
+launchctl enable "$DOMAIN/$REPLIES_LABEL"
+launchctl enable "$DOMAIN/$SENDER_LABEL"
 launchctl load "$REPLIES_PLIST"
 launchctl load "$SENDER_PLIST"
 echo "installed $REPLIES_PLIST"

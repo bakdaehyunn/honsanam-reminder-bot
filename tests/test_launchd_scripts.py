@@ -16,7 +16,9 @@ def test_install_launch_agent_writes_replies_and_sender_plists() -> None:
     assert "<true/>" in script
     assert "<string>run-once</string>" in script
     assert "<key>StartInterval</key>" in script
-    assert "<integer>300</integer>" in script
+    assert "<integer>120</integer>" in script
+    assert 'launchctl enable "$DOMAIN/$REPLIES_LABEL"' in script
+    assert 'launchctl enable "$DOMAIN/$SENDER_LABEL"' in script
     assert "<key>StartCalendarInterval</key>" not in script
 
 
