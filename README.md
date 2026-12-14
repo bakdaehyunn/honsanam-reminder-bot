@@ -1,15 +1,22 @@
 # 혼사남 알림봇
 
-Honsanam runs independently with its own Telegram settings and local reminder
-state. For installations previously migrated to DaLife, preview sent-history
-reconciliation without changing active state:
+## 아카이브 — 개발·연구용 프로젝트 (2026-12-14)
 
-```bash
-python -m life_reminder.stage_sent_history /path/to/source.sqlite3
-```
+생활 루틴을 iCloud 캘린더의 반복 일정으로 이전하여 이 프로젝트의 실사용을 종료했습니다.
+ChatGPT 닷은 캘린더를 바탕으로 일정 브리핑을 담당하는 방향으로 전환합니다.
+완료 여부 기록과 미완료 추적은 더 이상 운영하지 않습니다.
 
-Use `--stage` with a new local file to write the merged history for review.
-This does not migrate schedules or pending confirmations.
+이 저장소는 Python CLI, 반복 일정 계산, Telegram 알림·콜백, 로컬 상태 관리,
+macOS launchd 자동 실행을 실험한 개발·연구 기록으로 보존합니다.
+아래 설치 및 사용 설명은 당시 구현을 재현하기 위한 참고 자료입니다.
+현재 운영을 위한 설치나 DaLife로의 재이관은 필요하지 않습니다.
+
+종료 시 혼사남봇의 sender/replies LaunchAgent를 제거하고 로컬 Telegram 인증 설정을
+비웠습니다. 로컬 과거 상태는 보존하며 인증 정보는 저장소에 포함하지 않습니다.
+재실행하려면 별도의 Telegram 인증 설정과 자동 실행 설치가 필요합니다.
+Apple/ChatGPT의 계정 연결 및 Telegram BotFather의 토큰 폐기는 별도 계정 작업입니다.
+
+## 프로젝트 개요 (기존 구현)
 
 혼사남 알림봇은 혼자 사는 남자를 위한 생활 루틴 알림 프로젝트입니다.
 
